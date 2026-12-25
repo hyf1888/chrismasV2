@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>一份礼物</title>
+<style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#10233a;color:#fff8ea;font-family:"Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif}
+form{min-height:100%;display:flex;flex-direction:column;justify-content:center;max-width:340px;margin:auto;padding:24px;text-align:center}
+.g{font-size:64px}h1{font-size:28px;margin:12px 0 24px}input{font:inherit;font-size:20px;width:100%;padding:14px;border:2px solid #d6c7a9;border-radius:12px;background:#fff;color:#2b2a33;text-align:center}
+button{font:inherit;font-weight:700;font-size:18px;color:#fff;background:#c8372d;border:0;border-radius:16px;min-height:52px;margin-top:16px;box-shadow:0 5px 0 #8a2119;cursor:pointer}button:disabled{opacity:.6}p{min-height:28px;margin:18px 0 0;color:#ffd166}</style></head><body>
+<form><div class="g">🎁</div><h1>这份礼物需要密码</h1><input type="password" aria-label="密码" autocomplete="off" autocapitalize="off" autocorrect="off" autofocus><button>打开</button><p role="status"></p></form>
+<script>(()=>{
+const SALT='e1960aa1d0e0650b9a512fa80cebdf5a',N=600000,HAVE=["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37"],hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),C=window.crypto&&crypto.subtle;
+const f=document.querySelector('form'),inp=f.querySelector('input'),b=f.querySelector('button'),msg=f.querySelector('p');let ek,mk;
+const keys=async raw=>{ek=await C.importKey('raw',raw.slice(0,32),'AES-CBC',false,['decrypt']);mk=await C.importKey('raw',raw.slice(32),{name:'HMAC',hash:'SHA-256'},false,['verify'])};
+const get=async n=>{for(let i=0;;i++)try{const r=await fetch(n+'?v='+SALT.slice(0,8));if(!r.ok)throw Error(r.status);return new Uint8Array(await r.arrayBuffer())}catch(e){if(i>1)throw e;await new Promise(r=>setTimeout(r,800))}};
+const open=async(n,d)=>{const body=d.subarray(0,-32),name=new TextEncoder().encode(n),m=new Uint8Array(name.length+body.length);m.set(name);m.set(body,name.length);
+ if(!await C.verify('HMAC',mk,d.subarray(-32),m))throw Error('bad');return new Uint8Array(await C.decrypt({name:'AES-CBC',iv:body.subarray(0,16)},ek,body.subarray(16)))};
+const cache={};window.STATION=n=>HAVE.includes(n)?cache[n]||(cache[n]=(async()=>{const d=await open(n+'.bin',await get(n+'.bin')),h=new DataView(d.buffer,d.byteOffset).getUint32(0),o=4+h;
+ const url=(q,type)=>URL.createObjectURL(new Blob([d.subarray(o+q[0],o+q[0]+q[1])],{type}));
+ return JSON.parse(new TextDecoder().decode(d.subarray(4,o))).map(x=>x.v?{p:url(x.p,'image/jpeg'),u:url(x.v,'video/mp4')}:url(x.p,'image/jpeg'))})().catch(e=>{delete cache[n];throw e})):Promise.resolve([]);
+let data;const enter=async()=>{const html=new TextDecoder().decode(await open('app.bin',data)),d=new DOMParser().parseFromString(html,'text/html'),sc=[...d.querySelectorAll('script')];sc.forEach(x=>x.remove());
+ document.title=d.title;document.head.replaceChildren(...d.head.childNodes);document.body.replaceChildren(...d.body.childNodes);for(const x of sc){const e=document.createElement('script');e.textContent=x.textContent;document.body.append(e)}};
+const KEY='gift-'+SALT;
+f.onsubmit=async e=>{e.preventDefault();if(!C){msg.textContent='请用 https 开头的网址打开';return}b.disabled=true;msg.textContent='正在打开……';
+ try{data=data||await get('app.bin')}catch(e){msg.textContent='网络不太顺，再试一次';b.disabled=false;return}
+ try{const k=await C.importKey('raw',new TextEncoder().encode(inp.value.normalize('NFKC').trim()),'PBKDF2',false,['deriveBits']),raw=await C.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:hex(SALT),iterations:N},k,512);await keys(raw);await enter();try{sessionStorage.setItem(KEY,[...new Uint8Array(raw)].map(x=>x.toString(16).padStart(2,'0')).join(''))}catch(e){}}
+ catch(e){msg.textContent='密码不对，再想想';b.disabled=false;inp.select()}};
+(async()=>{let k;try{k=sessionStorage.getItem(KEY)}catch(e){}if(!k||!C)return;try{await keys(hex(k).buffer);data=await get('app.bin');await enter()}catch(e){}})();
+})()</script></body></html>
